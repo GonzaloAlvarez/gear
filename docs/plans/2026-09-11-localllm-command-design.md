@@ -243,3 +243,33 @@ T14) installs just `llm.qwen.local`.
   `LOCALLLM_DATA_DIR` with empty model files and `LLAMA_SERVER` pointing at a
   stub that prints its args and the preset — exercises `pull` gating,
   `write_preset` and both exec paths with no download and no GPU.
+
+## Amendment 2026-12-06 — slots 4-5, multi-part/subfolder GGUFs, b13032 (1.6.0)
+
+- Router mode carries up to **five** slots: `MODEL4_*` / `MODEL5_*` mirror
+  slot 3 (pulled only when their alias is set; own GGUF or slot 1's file;
+  per-alias `MODEL4_ARGS` / `MODEL5_ARGS`; optional projectors). `router_mode`
+  is on when any of `MODEL2…5_ALIAS` is set; `cmd_config` prints the slot
+  lines through one `config_slot` helper.
+- Multi-part GGUFs in repo subfolders (Unsloth's Qwen4-35B-A3B cuts live in
+  `UD-IQ4_XS/…-00001-of-00002.gguf` + `-00002-of-00002.gguf`): every slot has
+  `MODELn_HF_DIR` (the subfolder, URL only — files still land flat in the
+  models dir, where llama-server finds the sibling parts by name) and
+  `MODELn_SHARDS` (space-separated `file:sha256` tokens pulled from the same
+  repo/dir after the model, verified like it). `pull_one` gained the optional
+  DIR argument; projectors keep coming from the repo root.
+- `LLAMACPP_BUILD_DARWIN` b12602 → **b13032** (2026-12-06): Qwen4's `qwen4exp`
+  architecture merged 2026-12-03 (ggml-org/llama.cpp#33626, first release
+  b12969). Linux pin unchanged (b11429, travelblock). Rollback pair kept in the
+  commit message. Every key the klaus preset writes (`load-mode`,
+  `lazy-mode`, `override-tensor`, `spec-draft-n-max`, `reasoning-effort`,
+  `reasoning`, `presence-penalty`, `models-preset`) exists on both builds.
+- Why: Qwen4-35B-A3B (3B active, vision, 1M context, MTP) joins klaus next to
+  the Qwen3.8 pair and Inkling as `qwen4-35b-a3b-code` (reasoning off) and
+  `qwen4-35b-a3b-think` (reasoning effort low — the Qwen4 template accepts
+  off|low|high|xhigh, not medium). Slot 1 stays Qwen3.8 (load-on-startup).
+- Dry-run harness (fake HOME + `LOCALLLM_CONFIG` + `LOCALLLM_DATA_DIR`, empty
+  model files, a fake `curl` first in PATH that logs the URL, `LLAMA_SERVER`
+  = a stub printing its args and the preset): five-slot preset, pull URLs with
+  the subfolder, "present" short-circuits, a three-slot config rendering a
+  preset byte-identical to 1.5.0's, single mode unchanged.
