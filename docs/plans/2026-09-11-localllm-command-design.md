@@ -273,3 +273,16 @@ T14) installs just `llm.qwen.local`.
   = a stub printing its args and the preset): five-slot preset, pull URLs with
   the subfolder, "present" short-circuits, a three-slot config rendering a
   preset byte-identical to 1.5.0's, single mode unchanged.
+
+## Amendment 2026-12-06 — WIRED_LIMIT_MB: Metal wired-memory ceiling (1.6.1)
+
+- New config key `WIRED_LIMIT_MB` (Darwin only, default empty). `serve` runs
+  `sudo -n sysctl -w iogpu.wired_limit_mb=<N>` before exec when the current
+  value differs (never lowers it); a failed sudo is a warning that prints the
+  command, never a failed serve. `config` prints the live value and the wanted
+  one. The sysctl does not survive a reboot — re-applying at every serve is the
+  persistence, which matches how the Macs serve (on demand, after boot).
+- Why: macOS caps Metal at ~75 % of RAM (36 GiB Mac → ~27 GiB). klaus's
+  Qwen4-35B-A3B at a 500k context needs the 20.5 GB weights + ~5.4 GB of
+  q8_0 KV (10 full-attention layers × 2 KV heads × 256) + projector + compute
+  buffers resident, above that default. Bundle variable `wired_limit_mb`.
