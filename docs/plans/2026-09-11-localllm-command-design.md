@@ -286,3 +286,25 @@ T14) installs just `llm.qwen.local`.
   Qwen4-35B-A3B at a 500k context needs the 20.5 GB weights + ~5.4 GB of
   q8_0 KV (10 full-attention layers × 2 KV heads × 256) + projector + compute
   buffers resident, above that default. Bundle variable `wired_limit_mb`.
+
+## Amendment 2026-12-11 — llama.cpp b13171 on Apple silicon (1.6.2)
+
+- `LLAMACPP_BUILD_DARWIN` b13032 → **b13171** (2026-12-11), pin only; the
+  wrapper is unchanged apart from its version.
+- Why: on b13032 the Qwen tool-call parser (shared by Qwen3-Coder, Qwen3.5 and
+  Qwen4) swallowed the next parameter into an empty-string argument. Measured
+  on klaus with Qwen4-35B-A3B: an `edit_file` call meant to delete text came
+  back with `new_string` = `</parameter>\n<parameter=path>\nsettings.py`,
+  8 of 8. Fixed upstream by ggml-org/llama.cpp#33772 (merged 2026-12-07).
+- Tried first without installing: the archive unpacked to a scratch directory
+  and `LLAMA_SERVER=<scratch>/llama-server localllm serve` on minerva (the
+  env override the wrapper already has). Every option the wrapper and the
+  preset use exists under the same name in both builds. Result on b13171:
+  empty-string arguments correct 12 of 12, Qwen4 at a 500k context loads as
+  before (35 GB wired), 512 tok/s prompt reading and 54 tok/s generation with
+  thinking on (MTP accepted 156 of 268 drafts), vision answers, Qwen3.8-27B and
+  Inkling 2 Mini Unbound load and answer.
+- Rollout: minerva 2026-12-11; klaus follows at its next
+  `gear update gear localllm` (run `gear update gear` first — targets are
+  reinstalled before gear pulls itself).
+

@@ -18,18 +18,18 @@
 #
 set -euo pipefail
 
-LOCALLLM_VERSION="1.6.1"   # keep in sync with VERSION= in com/localllm/localllm (`gear info` greps the FIRST *VERSION= line — keep it this one)
+LOCALLLM_VERSION="1.6.2"   # keep in sync with VERSION= in com/localllm/localllm (`gear info` greps the FIRST *VERSION= line — keep it this one)
 
 # Runtime pins. llama.cpp publishes binaries under nightly build tags; the
 # GitHub "latest" release carries only a nightly-tag.txt pointing at one.
 # Names below deliberately avoid "VERSION". One tag per platform — they need
 # not match (bump each only after that platform's box was tested on it).
 # Bump recipe:
-#   tag=b13032
+#   tag=b13171
 #   gh api repos/ggml-org/llama.cpp/releases/tags/$tag \
 #     --jq '.assets[]|select(.name|test("(macos-arm64|ubuntu-(vulkan-)?x64).tar.gz$"))|[.name,.digest]|@tsv'
-LLAMACPP_BUILD_DARWIN="b13032"   # 2026-12-06; qwen4exp (Qwen4-35B-A3B, ggml-org/llama.cpp#33626) landed in b12969+; was b12602 (inkling2_loop, b12598+)
-LLAMACPP_SHA256_METAL="bd78aa4350c940dbc9b9819acbef32737b8b6b4f6c5364d798f96355828e8cac"    # llama-b13032-bin-macos-arm64.tar.gz
+LLAMACPP_BUILD_DARWIN="b13171"   # 2026-12-11; b13032 mangled Qwen tool calls with an empty-string argument (parser fix ggml-org/llama.cpp#33772, merged 2026-12-07); qwen4exp needs b12969+, inkling2_loop b12598+
+LLAMACPP_SHA256_METAL="2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b"    # llama-b13171-bin-macos-arm64.tar.gz
 LLAMACPP_BUILD_LINUX="b11429"    # travelblock's proven build (Vulkan APU)
 LLAMACPP_SHA256_VULKAN="632c4e98feba2b94407a2130e3133e0c3aefb0ea1ab41337e926d8bfafdd0b74"   # llama-b11429-bin-ubuntu-vulkan-x64.tar.gz
 LLAMACPP_SHA256_CPU="f6d25dde8f51133143d1453da4fd5f73b145127177612a283bf7995957af3392"      # llama-b11429-bin-ubuntu-x64.tar.gz

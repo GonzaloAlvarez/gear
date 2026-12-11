@@ -53,7 +53,7 @@
 # space-separated file:sha256 tokens pulled from the same repo/dir.
 set -euo pipefail
 
-VERSION="1.6.1"   # keep in sync with LOCALLLM_VERSION in com/localllm/install.sh
+VERSION="1.6.2"   # keep in sync with LOCALLLM_VERSION in com/localllm/install.sh
 
 fail() { echo "localllm: $*" >&2; exit 1; }
 usage() { sed -n '2,20p' "$0"; }
