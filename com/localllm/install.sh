@@ -18,18 +18,18 @@
 #
 set -euo pipefail
 
-LOCALLLM_VERSION="1.6.2"   # keep in sync with VERSION= in com/localllm/localllm (`gear info` greps the FIRST *VERSION= line — keep it this one)
+LOCALLLM_VERSION="1.7.0"   # keep in sync with VERSION= in com/localllm/localllm (`gear info` greps the FIRST *VERSION= line — keep it this one)
 
 # Runtime pins. llama.cpp publishes binaries under nightly build tags; the
 # GitHub "latest" release carries only a nightly-tag.txt pointing at one.
 # Names below deliberately avoid "VERSION". One tag per platform — they need
 # not match (bump each only after that platform's box was tested on it).
 # Bump recipe:
-#   tag=b13171
+#   tag=b13642
 #   gh api repos/ggml-org/llama.cpp/releases/tags/$tag \
 #     --jq '.assets[]|select(.name|test("(macos-arm64|ubuntu-(vulkan-)?x64).tar.gz$"))|[.name,.digest]|@tsv'
-LLAMACPP_BUILD_DARWIN="b13171"   # 2026-12-11; b13032 mangled Qwen tool calls with an empty-string argument (parser fix ggml-org/llama.cpp#33772, merged 2026-12-07); qwen4exp needs b12969+, inkling2_loop b12598+
-LLAMACPP_SHA256_METAL="2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b"    # llama-b13171-bin-macos-arm64.tar.gz
+LLAMACPP_BUILD_DARWIN="b13642"   # 2026-12-23; Mistral 5 Nano (arch nemochonk) needs a build newer than ggml-org/llama.cpp#35028 (merged 2026-12-17) and b13642 is the build it was tested on (100k-token prompts on Metal included); Qwen4, Inkling and Qwen3.8 re-checked on it. b13171 (2026-12-11) fixed the Qwen tool-call parser (#33772); qwen4exp needs b12969+, inkling2_loop b12598+
+LLAMACPP_SHA256_METAL="cd5db71ee7df422755713c3d94a3efd8d4bc4c4f58b8ec16f9dc8df11273ebcc"    # llama-b13642-bin-macos-arm64.tar.gz
 LLAMACPP_BUILD_LINUX="b11429"    # travelblock's proven build (Vulkan APU)
 LLAMACPP_SHA256_VULKAN="632c4e98feba2b94407a2130e3133e0c3aefb0ea1ab41337e926d8bfafdd0b74"   # llama-b11429-bin-ubuntu-vulkan-x64.tar.gz
 LLAMACPP_SHA256_CPU="f6d25dde8f51133143d1453da4fd5f73b145127177612a283bf7995957af3392"      # llama-b11429-bin-ubuntu-x64.tar.gz

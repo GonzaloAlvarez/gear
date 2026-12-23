@@ -22,10 +22,10 @@
 # Vulkan/CPU on x86_64 Linux); LLAMA_SERVER overrides it, PATH is the fallback.
 #
 # Two serving modes:
-#   single (no MODEL2…MODEL5_ALIAS)  one model, `llama-server -m … -a
+#   single (no MODEL2…MODEL7_ALIAS)  one model, `llama-server -m … -a
 #                                MODEL_ALIAS` — the original path, unchanged.
-#   router (any of MODEL2_ALIAS … MODEL5_ALIAS set)  one llama-server in
-#                                router mode exposing up to five model ids; a
+#   router (any of MODEL2_ALIAS … MODEL7_ALIAS set)  one llama-server in
+#                                router mode exposing up to seven model ids; a
 #                                request's "model" field picks one, MODELS_MAX
 #                                bounds how many stay loaded. MODELn_FILE may
 #                                be empty (slot 1's GGUF under another alias
@@ -53,7 +53,7 @@
 # space-separated file:sha256 tokens pulled from the same repo/dir.
 set -euo pipefail
 
-VERSION="1.6.2"   # keep in sync with LOCALLLM_VERSION in com/localllm/install.sh
+VERSION="1.7.0"   # keep in sync with LOCALLLM_VERSION in com/localllm/install.sh
 
 fail() { echo "localllm: $*" >&2; exit 1; }
 usage() { sed -n '2,20p' "$0"; }
@@ -64,10 +64,13 @@ CONFIG_KEYS=(MODEL_HF_REPO MODEL_HF_DIR MODEL_FILE MODEL_SHA256 MODEL_SHARDS MOD
              MODEL3_HF_REPO MODEL3_HF_DIR MODEL3_FILE MODEL3_SHA256 MODEL3_SHARDS MODEL3_ALIAS
              MODEL4_HF_REPO MODEL4_HF_DIR MODEL4_FILE MODEL4_SHA256 MODEL4_SHARDS MODEL4_ALIAS
              MODEL5_HF_REPO MODEL5_HF_DIR MODEL5_FILE MODEL5_SHA256 MODEL5_SHARDS MODEL5_ALIAS
-             MODEL_ARGS MODEL2_ARGS MODEL3_ARGS MODEL4_ARGS MODEL5_ARGS
+             MODEL6_HF_REPO MODEL6_HF_DIR MODEL6_FILE MODEL6_SHA256 MODEL6_SHARDS MODEL6_ALIAS
+             MODEL7_HF_REPO MODEL7_HF_DIR MODEL7_FILE MODEL7_SHA256 MODEL7_SHARDS MODEL7_ALIAS
+             MODEL_ARGS MODEL2_ARGS MODEL3_ARGS MODEL4_ARGS MODEL5_ARGS MODEL6_ARGS MODEL7_ARGS
              MODEL_MMPROJ_FILE MODEL_MMPROJ_SHA256 MODEL2_MMPROJ_FILE MODEL2_MMPROJ_SHA256
              MODEL3_MMPROJ_FILE MODEL3_MMPROJ_SHA256 MODEL4_MMPROJ_FILE MODEL4_MMPROJ_SHA256
-             MODEL5_MMPROJ_FILE MODEL5_MMPROJ_SHA256
+             MODEL5_MMPROJ_FILE MODEL5_MMPROJ_SHA256 MODEL6_MMPROJ_FILE MODEL6_MMPROJ_SHA256
+             MODEL7_MMPROJ_FILE MODEL7_MMPROJ_SHA256
              SERVER_ENV SLEEP_IDLE MODELS_MAX WIRED_LIMIT_MB)
 
 # Remember values the environment provided — they must win over the config
@@ -107,7 +110,7 @@ MODEL2_SHARDS=""
 MODEL2_ALIAS=""
 MODEL_ARGS=""
 MODEL2_ARGS=""
-# Slots 3-5 (router mode only; pulled only when their alias is set) and the
+# Slots 3-7 (router mode only; pulled only when their alias is set) and the
 # optional per-slot vision projectors.
 MODEL3_HF_REPO=""
 MODEL3_HF_DIR=""
@@ -130,6 +133,20 @@ MODEL5_SHA256=""
 MODEL5_SHARDS=""
 MODEL5_ALIAS=""
 MODEL5_ARGS=""
+MODEL6_HF_REPO=""
+MODEL6_HF_DIR=""
+MODEL6_FILE=""
+MODEL6_SHA256=""
+MODEL6_SHARDS=""
+MODEL6_ALIAS=""
+MODEL6_ARGS=""
+MODEL7_HF_REPO=""
+MODEL7_HF_DIR=""
+MODEL7_FILE=""
+MODEL7_SHA256=""
+MODEL7_SHARDS=""
+MODEL7_ALIAS=""
+MODEL7_ARGS=""
 MODEL_MMPROJ_FILE=""
 MODEL_MMPROJ_SHA256=""
 MODEL2_MMPROJ_FILE=""
@@ -140,6 +157,10 @@ MODEL4_MMPROJ_FILE=""
 MODEL4_MMPROJ_SHA256=""
 MODEL5_MMPROJ_FILE=""
 MODEL5_MMPROJ_SHA256=""
+MODEL6_MMPROJ_FILE=""
+MODEL6_MMPROJ_SHA256=""
+MODEL7_MMPROJ_FILE=""
+MODEL7_MMPROJ_SHA256=""
 # Space-separated NAME=VALUE pairs exported before exec, e.g. the Vulkan
 # APU knob GGML_VK_PREFER_HOST_MEMORY=1. Empty = nothing.
 SERVER_ENV=""
@@ -173,25 +194,31 @@ STATE_DIR="$HOME/.local/state/localllm"
 PIDFILE="$STATE_DIR/llama-server.pid"
 PRESET_FILE="$STATE_DIR/models.ini"
 MODEL_PATH="$MODELS_DIR/$MODEL_FILE"
-# Slots 2-5 fall back to slot 1's file: same GGUF, different per-alias settings.
+# Slots 2-7 fall back to slot 1's file: same GGUF, different per-alias settings.
 MODEL2_PATH="$MODELS_DIR/${MODEL2_FILE:-$MODEL_FILE}"
 MODEL3_PATH="$MODELS_DIR/${MODEL3_FILE:-$MODEL_FILE}"
 MODEL4_PATH="$MODELS_DIR/${MODEL4_FILE:-$MODEL_FILE}"
 MODEL5_PATH="$MODELS_DIR/${MODEL5_FILE:-$MODEL_FILE}"
+MODEL6_PATH="$MODELS_DIR/${MODEL6_FILE:-$MODEL_FILE}"
+MODEL7_PATH="$MODELS_DIR/${MODEL7_FILE:-$MODEL_FILE}"
 # Projector paths are empty when the slot has none.
 MODEL_MMPROJ_PATH="${MODEL_MMPROJ_FILE:+$MODELS_DIR/$MODEL_MMPROJ_FILE}"
 MODEL2_MMPROJ_PATH="${MODEL2_MMPROJ_FILE:+$MODELS_DIR/$MODEL2_MMPROJ_FILE}"
 MODEL3_MMPROJ_PATH="${MODEL3_MMPROJ_FILE:+$MODELS_DIR/$MODEL3_MMPROJ_FILE}"
 MODEL4_MMPROJ_PATH="${MODEL4_MMPROJ_FILE:+$MODELS_DIR/$MODEL4_MMPROJ_FILE}"
 MODEL5_MMPROJ_PATH="${MODEL5_MMPROJ_FILE:+$MODELS_DIR/$MODEL5_MMPROJ_FILE}"
+MODEL6_MMPROJ_PATH="${MODEL6_MMPROJ_FILE:+$MODELS_DIR/$MODEL6_MMPROJ_FILE}"
+MODEL7_MMPROJ_PATH="${MODEL7_MMPROJ_FILE:+$MODELS_DIR/$MODEL7_MMPROJ_FILE}"
 
-router_mode() { [ -n "$MODEL2_ALIAS$MODEL3_ALIAS$MODEL4_ALIAS$MODEL5_ALIAS" ]; }
+router_mode() { [ -n "$MODEL2_ALIAS$MODEL3_ALIAS$MODEL4_ALIAS$MODEL5_ALIAS$MODEL6_ALIAS$MODEL7_ALIAS" ]; }
 alias_list() {  # "a + b + c" of the configured aliases
     local out="$MODEL_ALIAS"
     [ -n "$MODEL2_ALIAS" ] && out="$out + $MODEL2_ALIAS"
     [ -n "$MODEL3_ALIAS" ] && out="$out + $MODEL3_ALIAS"
     [ -n "$MODEL4_ALIAS" ] && out="$out + $MODEL4_ALIAS"
     [ -n "$MODEL5_ALIAS" ] && out="$out + $MODEL5_ALIAS"
+    [ -n "$MODEL6_ALIAS" ] && out="$out + $MODEL6_ALIAS"
+    [ -n "$MODEL7_ALIAS" ] && out="$out + $MODEL7_ALIAS"
     echo "$out"
 }
 
@@ -277,7 +304,7 @@ pull_shards() {
 }
 
 # pull_optional_slot ALIAS REPO DIR FILE SHA256 SHARDS MMPROJ_FILE MMPROJ_SHA256
-# — slots 3-5: nothing is fetched unless the alias is set (a stray file name
+# — slots 3-7: nothing is fetched unless the alias is set (a stray file name
 # never costs a download); an empty FILE or slot 1's FILE means "slot 1's GGUF",
 # so only the projector may need pulling. Projectors live at the repo root.
 pull_optional_slot() {
@@ -302,10 +329,12 @@ cmd_pull() {
         [ -n "$MODEL2_SHARDS" ] && pull_shards "${MODEL2_HF_REPO:-$MODEL_HF_REPO}" "$MODEL2_HF_DIR" "$MODEL2_SHARDS"
     fi
     [ -n "$MODEL2_MMPROJ_FILE" ] && pull_one "${MODEL2_HF_REPO:-$MODEL_HF_REPO}" "$MODEL2_MMPROJ_FILE" "$MODEL2_MMPROJ_SHA256"
-    # Slots 3-5 only download when they are actually served (an alias is set).
+    # Slots 3-7 only download when they are actually served (an alias is set).
     pull_optional_slot "$MODEL3_ALIAS" "${MODEL3_HF_REPO:-$MODEL_HF_REPO}" "$MODEL3_HF_DIR" "$MODEL3_FILE" "$MODEL3_SHA256" "$MODEL3_SHARDS" "$MODEL3_MMPROJ_FILE" "$MODEL3_MMPROJ_SHA256"
     pull_optional_slot "$MODEL4_ALIAS" "${MODEL4_HF_REPO:-$MODEL_HF_REPO}" "$MODEL4_HF_DIR" "$MODEL4_FILE" "$MODEL4_SHA256" "$MODEL4_SHARDS" "$MODEL4_MMPROJ_FILE" "$MODEL4_MMPROJ_SHA256"
     pull_optional_slot "$MODEL5_ALIAS" "${MODEL5_HF_REPO:-$MODEL_HF_REPO}" "$MODEL5_HF_DIR" "$MODEL5_FILE" "$MODEL5_SHA256" "$MODEL5_SHARDS" "$MODEL5_MMPROJ_FILE" "$MODEL5_MMPROJ_SHA256"
+    pull_optional_slot "$MODEL6_ALIAS" "${MODEL6_HF_REPO:-$MODEL_HF_REPO}" "$MODEL6_HF_DIR" "$MODEL6_FILE" "$MODEL6_SHA256" "$MODEL6_SHARDS" "$MODEL6_MMPROJ_FILE" "$MODEL6_MMPROJ_SHA256"
+    pull_optional_slot "$MODEL7_ALIAS" "${MODEL7_HF_REPO:-$MODEL_HF_REPO}" "$MODEL7_HF_DIR" "$MODEL7_FILE" "$MODEL7_SHA256" "$MODEL7_SHARDS" "$MODEL7_MMPROJ_FILE" "$MODEL7_MMPROJ_SHA256"
     return 0
 }
 
@@ -353,6 +382,8 @@ write_preset() {
         [ -n "$MODEL3_ALIAS" ] && preset_slot "$MODEL3_ALIAS" "$MODEL3_PATH" "$MODEL3_MMPROJ_PATH" "$MODEL3_ARGS"
         [ -n "$MODEL4_ALIAS" ] && preset_slot "$MODEL4_ALIAS" "$MODEL4_PATH" "$MODEL4_MMPROJ_PATH" "$MODEL4_ARGS"
         [ -n "$MODEL5_ALIAS" ] && preset_slot "$MODEL5_ALIAS" "$MODEL5_PATH" "$MODEL5_MMPROJ_PATH" "$MODEL5_ARGS"
+        [ -n "$MODEL6_ALIAS" ] && preset_slot "$MODEL6_ALIAS" "$MODEL6_PATH" "$MODEL6_MMPROJ_PATH" "$MODEL6_ARGS"
+        [ -n "$MODEL7_ALIAS" ] && preset_slot "$MODEL7_ALIAS" "$MODEL7_PATH" "$MODEL7_MMPROJ_PATH" "$MODEL7_ARGS"
         true
     } > "$PRESET_FILE"
 }
@@ -496,6 +527,8 @@ cmd_config() {
         config_slot model3 "$MODEL3_ALIAS" "$MODEL3_PATH" "$MODEL3_MMPROJ_PATH"
         config_slot model4 "$MODEL4_ALIAS" "$MODEL4_PATH" "$MODEL4_MMPROJ_PATH"
         config_slot model5 "$MODEL5_ALIAS" "$MODEL5_PATH" "$MODEL5_MMPROJ_PATH"
+        config_slot model6 "$MODEL6_ALIAS" "$MODEL6_PATH" "$MODEL6_MMPROJ_PATH"
+        config_slot model7 "$MODEL7_ALIAS" "$MODEL7_PATH" "$MODEL7_MMPROJ_PATH"
         echo "preset file: $PRESET_FILE (regenerated by serve)"
     fi
     echo "server binary: $(server_bin) ($(server_version))"
